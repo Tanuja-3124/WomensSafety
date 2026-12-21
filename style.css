@@ -1,102 +1,545 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SheSafe | Women's Safety Tracker</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
+:root {
+  --text: #f8f4ff;
+  --muted: #d0c5e5;
+  --glass: rgba(24, 15, 56, .68);
+  --border: rgba(255,255,255,.20);
+  --field: rgba(255,255,255,.09);
+}
 
-<div class="ambient"></div>
+* { box-sizing: border-box; }
 
-<nav class="navbar">
-  <a class="brand" href="#">
-    <span class="logo">🛡️</span> SheSafe
-  </a>
-  <button id="themeBtn" class="theme-btn" aria-label="Toggle theme">🌙</button>
-</nav>
+html { scroll-behavior: smooth; }
 
-<main class="container">
-  <section class="hero">
-    <div class="eyebrow"><span class="dot"></span> PERSONAL SAFETY SYSTEM</div>
-    <h1>Your Safety, <span>Our Priority.</span></h1>
-    <p>Live location tracking and emergency assistance,
-      whenever you need it.</p>
-    <div id="clock"></div>
-  </section>
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'Outfit', Arial, sans-serif;
+  color: var(--text);
+  background: #140b2d;
+  isolation: isolate;
+}
 
-  <div class="dashboard">
-    <section class="card map-card">
-      <div class="card-heading">
-        <div>
-          <div class="eyebrow">GPS MONITOR</div>
-          <h2>Live Location</h2>
-        </div>
-        <span id="status" class="status">● Offline</span>
-      </div>
+body.light {
+  --text: #26163d;
+  --muted: #58466c;
+  --glass: rgba(255,255,255,.78);
+  --border: rgba(255,255,255,.8);
+  --field: rgba(90,40,150,.08);
+  background: #e8d9ff;
+}
 
-      <div id="map"></div>
+.background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(135deg,
+    #100b35, #4d1676, #a51b79, #164f91, #112d5e);
+  background-size: 400% 400%;
+  animation: aurora 18s ease infinite;
+}
 
-      <div class="coordinates">
-        <div><small>Latitude</small><strong id="lat">--</strong></div>
-        <div><small>Longitude</small><strong id="lng">--</strong></div>
-        <div><small>Accuracy</small><strong id="accuracy">--</strong></div>
-      </div>
+.light .background {
+  opacity: .32;
+}
 
-      <div class="actions">
-        <button id="start" class="primary">▶ Start Tracking</button>
-        <button id="stop" class="secondary" disabled>■ Stop</button>
-        <button id="share" class="secondary" disabled>↗ Share Location</button>
-      </div>
-    </section>
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(45px);
+  opacity: .7;
+  animation: float 12s ease-in-out infinite alternate;
+}
 
-    <aside class="sidebar">
-      <section class="card sos-card">
-        <div class="eyebrow">EMERGENCY ASSISTANCE</div>
-        <h2>Quick SOS</h2>
-        <button id="sos" class="sos-button">SOS</button>
-        <p>Open emergency options</p>
-      </section>
+.orb1 {
+  width: 38vw; height: 38vw;
+  top: -12%; left: -8%;
+  background: #ff38aa;
+}
 
-      <section class="card">
-        <div class="eyebrow">YOUR SAFETY CIRCLE</div>
-        <h2>Trusted Contacts</h2>
-        <form id="contactForm">
-          <input id="contactName" placeholder="Contact name" required maxlength="60">
-          <input id="contactPhone" type="tel" placeholder="Phone with country code" required>
-          <button class="primary" type="submit">＋ Add Contact</button>
-        </form>
-        <div id="contacts"></div>
-      </section>
-    </aside>
-  </div>
+.orb2 {
+  width: 35vw; height: 35vw;
+  top: 15%; right: -10%;
+  background: #00d9ff;
+  animation-delay: -4s;
+}
 
-  <section class="card tips">
-    <h2>✦ Safety Essentials</h2>
-    <div class="tip-grid">
-      <div>📍 <b>Location</b><p>Share only with people you trust.</p></div>
-      <div>🛡️ <b>Privacy</b><p>Stop tracking whenever you want.</p></div>
-      <div>☎️ <b>Emergency</b><p>India's emergency number is 112.</p></div>
-    </div>
-  </section>
-</main>
+.orb3 {
+  width: 40vw; height: 40vw;
+  bottom: -25%; left: 15%;
+  background: #9c36ff;
+  animation-delay: -7s;
+}
 
-<dialog id="sosDialog">
-  <h2>Emergency Assistance</h2>
-  <p>Choose an action. No alert is sent automatically.</p>
-  <a class="primary" href="tel:112">Call Emergency 112</a>
-  <button id="sosShare" class="secondary">Share SOS Message</button>
-  <button id="closeDialog" class="secondary">Cancel</button>
-</dialog>
+.orb4 {
+  width: 20vw; height: 20vw;
+  bottom: 8%; right: 10%;
+  background: #ffac40;
+  opacity: .45;
+  animation-delay: -2s;
+}
 
-<div id="toast" role="status"></div>
-<footer>SheSafe • Women's Safety Project</footer>
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-radius: 25px;
+  box-shadow: 0 12px 38px rgba(12,4,40,.22),
+              inset 0 1px 0 rgba(255,255,255,.13);
+}
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="script.js"></script>
-</body>
-</html>
+.navbar {
+  width: min(94%, 1320px);
+  margin: 16px auto 0;
+  padding: 12px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 10px;
+  z-index: 1000;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 29px;
+  font-weight: 800;
+  color: var(--text);
+  text-decoration: none;
+  letter-spacing: -1px;
+}
+
+.brand-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  color: white;
+  background: linear-gradient(135deg,#ff3b9d,#753cff,#00c9ef);
+  box-shadow: 0 0 20px #ce56ff88;
+}
+
+.pink { color: #ff91d5; }
+.cyan { color: #6ceaff; }
+.coral { color: #ff9aaf; }
+.gold { color: #ffd47d; }
+
+.light .pink { color: #a31872; }
+.light .cyan { color: #006b86; }
+.light .coral { color: #ae2549; }
+.light .gold { color: #8a5200; }
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#clock { font-size: 13px; color: var(--muted); }
+
+button, input { font: inherit; }
+
+button, a.btn {
+  cursor: pointer;
+  border: 0;
+  color: white;
+}
+
+#theme {
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--text);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  font-size: 22px;
+}
+
+.container {
+  width: min(94%, 1320px);
+  margin: auto;
+}
+
+.hero {
+  text-align: center;
+  padding: 48px 12px 35px;
+  animation: rise .8s ease both;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 40px;
+  background: var(--field);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4df7b0;
+  box-shadow: 0 0 12px #4df7b0;
+}
+
+h1 {
+  font-size: clamp(42px, 7vw, 88px);
+  line-height: 1.05;
+  letter-spacing: -3px;
+  margin: 18px 0 12px;
+  font-weight: 800;
+}
+
+.rainbow {
+  background: linear-gradient(90deg,
+    #ff8dcc, #ffda8b, #a7f8ff, #d4a0ff, #ff8dcc);
+  background-size: 300%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+.light .rainbow {
+  background-image: linear-gradient(90deg,
+    #b91672,#a05b00,#007c99,#6b21b9,#b91672);
+}
+
+.hero p, .sos-card p, .hint, dialog p {
+  color: var(--muted);
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(290px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.map-card, .side > section, .essentials {
+  padding: 23px;
+  animation: rise .8s ease both;
+}
+
+.map-card {
+  border-top: 2px solid #54dfff;
+}
+
+.side {
+  display: grid;
+  gap: 22px;
+}
+
+.sos-card {
+  text-align: center;
+  border-top: 2px solid #ff638d;
+}
+
+.contact-card {
+  border-top: 2px solid #ffc05d;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+h2 {
+  font-size: 27px;
+  letter-spacing: -.7px;
+  margin: 6px 0 10px;
+}
+
+.status {
+  border-radius: 30px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  padding: 8px 13px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.status.active {
+  background: #0d6b51;
+  color: #c3ffe7;
+}
+
+#map {
+  height: 390px;
+  border-radius: 18px;
+  overflow: hidden;
+  z-index: 1;
+  background: #c4c5dd;
+  border: 2px solid var(--border);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.stat, .tip {
+  padding: 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.17);
+  transition: transform .25s, box-shadow .25s;
+}
+
+.stat:hover, .tip:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 24px #0003;
+}
+
+.purple { background: linear-gradient(135deg,#8644dc99,#5926a455); }
+.blue { background: linear-gradient(135deg,#087ecb99,#145bb455); }
+.green { background: linear-gradient(135deg,#009c8499,#087c6355); }
+.orange { background: linear-gradient(135deg,#e6812699,#c4405055); }
+
+.stat small, .stat strong { display: block; }
+.stat small { color: var(--muted); margin-bottom: 5px; }
+.stat strong { font-size: 16px; overflow-wrap: anywhere; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn {
+  display: inline-block;
+  border: none;
+  border-radius: 14px;
+  padding: 13px 19px;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.btn:hover:not(:disabled), #theme:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px #0004;
+}
+
+.btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.gradient {
+  background: linear-gradient(110deg,#6635ef,#b537ed,#e53c9e);
+  box-shadow: 0 5px 20px #a835e644;
+}
+
+.turquoise {
+  background: linear-gradient(110deg,#007ba7,#008d86);
+}
+
+.sunset {
+  background: linear-gradient(110deg,#f03b8b,#ed7035);
+}
+
+.danger { background: linear-gradient(120deg,#e71949,#b20c36); }
+
+.muted {
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.hint { font-size: 12px; margin-bottom: 0; }
+
+.sos-wrap {
+  display: grid;
+  place-items: center;
+  padding: 20px 0;
+}
+
+.sos-button {
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  border: 5px solid #ffb5c8;
+  background: linear-gradient(145deg,#ff7499,#ed174b,#ad0031);
+  color: white;
+  font-size: 35px;
+  font-weight: 800;
+  animation: pulse 2s infinite;
+}
+
+.sos-button:hover { transform: scale(1.05); }
+
+form { display: grid; gap: 10px; }
+
+input {
+  width: 100%;
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--text);
+  outline-color: #e96cff;
+}
+
+input::placeholder { color: var(--muted); }
+
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--field);
+  border-radius: 12px;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+.contact span { flex: 1; overflow-wrap: anywhere; }
+.contact a { color: var(--text); }
+.contact button {
+  background: #b82350;
+  border-radius: 8px;
+  padding: 5px 9px;
+}
+
+.essentials { margin-top: 22px; }
+
+.tips {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 12px;
+}
+
+.tip span, .tip b, .tip small { display: block; }
+.tip span { font-size: 27px; margin-bottom: 8px; }
+.tip small { margin-top: 5px; color: var(--muted); }
+
+.gps-marker {
+  width: 20px;
+  height: 20px;
+  background: #8545ff;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 7px #8545ff55;
+  animation: markerPulse 1.8s infinite;
+}
+
+dialog {
+  width: min(90%, 400px);
+  border: 1px solid var(--border);
+  border-radius: 25px;
+  background: #29183f;
+  color: #fff;
+  padding: 25px;
+}
+
+dialog::backdrop {
+  background: #11051cbb;
+  backdrop-filter: blur(7px);
+}
+
+dialog .btn { width: 100%; margin-top: 9px; }
+
+#toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translate(-50%,20px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3000;
+  background: #27113f;
+  color: white;
+  border: 1px solid #c38aff;
+  border-radius: 14px;
+  padding: 12px 20px;
+  max-width: 90%;
+  text-align: center;
+  transition: .25s;
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%,0);
+}
+
+footer {
+  text-align: center;
+  padding: 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@keyframes aurora {
+  0%,100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes float {
+  from { transform: translate(0,0) scale(1); }
+  to { transform: translate(45px,-35px) scale(1.15); }
+}
+
+@keyframes shimmer {
+  to { background-position: 300% center; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse {
+  0%,100% { box-shadow: 0 0 0 0 #ff386b88, 0 0 25px #ff386b77; }
+  50% { box-shadow: 0 0 0 17px #ff386b00, 0 0 35px #ff386baa; }
+}
+
+@keyframes markerPulse {
+  50% { box-shadow: 0 0 0 14px #8545ff00; }
+}
+
+@media (max-width: 900px) {
+  .dashboard { grid-template-columns: 1fr; }
+  .side { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 600px) {
+  .side { grid-template-columns: 1fr; }
+  .tips { grid-template-columns: 1fr 1fr; }
+  .map-card, .side > section, .essentials { padding: 15px; }
+  #map { height: 290px; }
+  #clock { display: none; }
+  .hero { padding: 30px 5px 20px; }
+  .stats { gap: 5px; }
+  .stat { padding: 9px; }
+  .stat strong { font-size: 12px; }
+  .actions .btn { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
