@@ -1,207 +1,102 @@
-const $ = (id) => document.getElementById(id);
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SheSafe | Women's Safety Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
-let watchId = null;
-let currentLocation = null;
-let marker = null;
-let accuracyCircle = null;
+<div class="ambient"></div>
 
-// Initialize the map
-const map = L.map("map").setView([20.5937, 78.9629], 5);
+<nav class="navbar">
+  <a class="brand" href="#">
+    <span class="logo">🛡️</span> SheSafe
+  </a>
+  <button id="themeBtn" class="theme-btn" aria-label="Toggle theme">🌙</button>
+</nav>
 
-// OpenStreetMap tiles
-L.tileLayer(
-  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-  {
-    attribution: "&copy; OpenStreetMap contributors"
-  }
-).addTo(map);
+<main class="container">
+  <section class="hero">
+    <div class="eyebrow"><span class="dot"></span> PERSONAL SAFETY SYSTEM</div>
+    <h1>Your Safety, <span>Our Priority.</span></h1>
+    <p>Live location tracking and emergency assistance,
+      whenever you need it.</p>
+    <div id="clock"></div>
+  </section>
 
-// Start GPS tracking
-function startTracking() {
-  if (!navigator.geolocation) {
-    $("message").textContent =
-      "Geolocation is not supported.";
-    return;
-  }
+  <div class="dashboard">
+    <section class="card map-card">
+      <div class="card-heading">
+        <div>
+          <div class="eyebrow">GPS MONITOR</div>
+          <h2>Live Location</h2>
+        </div>
+        <span id="status" class="status">● Offline</span>
+      </div>
 
-  if (watchId !== null) return;
+      <div id="map"></div>
 
-  $("status").textContent = "Requesting permission...";
-  $("startBtn").disabled = true;
-  $("stopBtn").disabled = false;
-  $("message").textContent = "";
+      <div class="coordinates">
+        <div><small>Latitude</small><strong id="lat">--</strong></div>
+        <div><small>Longitude</small><strong id="lng">--</strong></div>
+        <div><small>Accuracy</small><strong id="accuracy">--</strong></div>
+      </div>
 
-  watchId = navigator.geolocation.watchPosition(
-    updateLocation,
-    locationError,
-    {
-      enableHighAccuracy: true,
-      timeout: 20000,
-      maximumAge: 0
-    }
-  );
-}
+      <div class="actions">
+        <button id="start" class="primary">▶ Start Tracking</button>
+        <button id="stop" class="secondary" disabled>■ Stop</button>
+        <button id="share" class="secondary" disabled>↗ Share Location</button>
+      </div>
+    </section>
 
-// Update location on the map
-function updateLocation(position) {
-  const lat = position.coords.latitude;
-  const lng = position.coords.longitude;
-  const accuracy = position.coords.accuracy;
+    <aside class="sidebar">
+      <section class="card sos-card">
+        <div class="eyebrow">EMERGENCY ASSISTANCE</div>
+        <h2>Quick SOS</h2>
+        <button id="sos" class="sos-button">SOS</button>
+        <p>Open emergency options</p>
+      </section>
 
-  const firstFix = currentLocation === null;
+      <section class="card">
+        <div class="eyebrow">YOUR SAFETY CIRCLE</div>
+        <h2>Trusted Contacts</h2>
+        <form id="contactForm">
+          <input id="contactName" placeholder="Contact name" required maxlength="60">
+          <input id="contactPhone" type="tel" placeholder="Phone with country code" required>
+          <button class="primary" type="submit">＋ Add Contact</button>
+        </form>
+        <div id="contacts"></div>
+      </section>
+    </aside>
+  </div>
 
-  currentLocation = {
-    lat,
-    lng,
-    time: Date.now()
-  };
+  <section class="card tips">
+    <h2>✦ Safety Essentials</h2>
+    <div class="tip-grid">
+      <div>📍 <b>Location</b><p>Share only with people you trust.</p></div>
+      <div>🛡️ <b>Privacy</b><p>Stop tracking whenever you want.</p></div>
+      <div>☎️ <b>Emergency</b><p>India's emergency number is 112.</p></div>
+    </div>
+  </section>
+</main>
 
-  $("latitude").textContent = lat.toFixed(6);
-  $("longitude").textContent = lng.toFixed(6);
-  $("accuracy").textContent =
-    Math.round(accuracy) + " meters";
+<dialog id="sosDialog">
+  <h2>Emergency Assistance</h2>
+  <p>Choose an action. No alert is sent automatically.</p>
+  <a class="primary" href="tel:112">Call Emergency 112</a>
+  <button id="sosShare" class="secondary">Share SOS Message</button>
+  <button id="closeDialog" class="secondary">Cancel</button>
+</dialog>
 
-  $("status").textContent = "Tracking Active";
-  $("message").textContent = "GPS location updated.";
-  $("shareBtn").disabled = false;
+<div id="toast" role="status"></div>
+<footer>SheSafe • Women's Safety Project</footer>
 
-  const point = [lat, lng];
-
-  if (!marker) {
-    marker = L.marker(point)
-      .addTo(map)
-      .bindPopup("Your current location");
-  } else {
-    marker.setLatLng(point);
-  }
-
-  if (!accuracyCircle) {
-    accuracyCircle = L.circle(point, {
-      radius: accuracy
-    }).addTo(map);
-  } else {
-    accuracyCircle.setLatLng(point);
-    accuracyCircle.setRadius(accuracy);
-  }
-
-  if (firstFix) {
-    map.setView(point, 16);
-    marker.openPopup();
-  } else {
-    map.panTo(point);
-  }
-}
-
-// Handle GPS errors
-function locationError(error) {
-  if (error.code === 1) {
-    stopTracking();
-    $("message").textContent =
-      "Location permission denied. Enable location access.";
-  } else {
-    $("status").textContent = "GPS signal unavailable";
-    $("shareBtn").disabled = true;
-    currentLocation = null;
-
-    $("message").textContent =
-      "Unable to get a fresh location. Waiting for GPS.";
-  }
-}
-
-// Stop GPS tracking
-function stopTracking() {
-  if (watchId !== null) {
-    navigator.geolocation.clearWatch(watchId);
-    watchId = null;
-  }
-
-  currentLocation = null;
-
-  $("status").textContent = "Inactive";
-  $("startBtn").disabled = false;
-  $("stopBtn").disabled = true;
-  $("shareBtn").disabled = true;
-
-  $("latitude").textContent = "--";
-  $("longitude").textContent = "--";
-  $("accuracy").textContent = "--";
-
-  $("message").textContent = "Tracking stopped.";
-
-  if (marker) {
-    map.removeLayer(marker);
-    marker = null;
-  }
-
-  if (accuracyCircle) {
-    map.removeLayer(accuracyCircle);
-    accuracyCircle = null;
-  }
-}
-
-// Generate location link
-function getLocationLink() {
-  if (!currentLocation) return null;
-
-  if (Date.now() - currentLocation.time > 60000) {
-    return null;
-  }
-
-  return "https://www.google.com/maps?q=" +
-    currentLocation.lat + "," + currentLocation.lng;
-}
-
-// Share location with trusted contacts
-async function shareLocation(emergency = false) {
-  const link = getLocationLink();
-
-  if (!link) {
-    $("message").textContent =
-      "Start tracking and wait for a fresh GPS location.";
-    return;
-  }
-
-  const message = emergency
-    ? "SOS! I need help. My current location: " + link
-    : "My current location: " + link;
-
-  try {
-    if (navigator.share) {
-      await navigator.share({
-        title: "Safety Location",
-        text: message
-      });
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(message);
-      $("message").textContent =
-        "Location copied. Send it to a trusted contact.";
-    } else {
-      window.prompt("Copy this location message:", message);
-    }
-  } catch (error) {
-    if (error.name !== "AbortError") {
-      window.prompt("Copy this location message:", message);
-    }
-  }
-}
-
-// SOS emergency assistance
-function emergencySOS() {
-  const choice = confirm(
-    "Do you want to call India's emergency number 112?"
-  );
-
-  if (choice) {
-    window.location.href = "tel:112";
-  }
-}
-
-// Event listeners
-$("startBtn").addEventListener("click", startTracking);
-$("stopBtn").addEventListener("click", stopTracking);
-
-$("shareBtn").addEventListener("click", () => {
-  shareLocation(false);
-});
-
-$("sosBtn").addEventListener("click", emergencySOS);
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
