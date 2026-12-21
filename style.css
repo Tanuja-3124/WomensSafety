@@ -1,154 +1,102 @@
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SheSafe | Women's Safety Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
-body {
-  font-family: Arial, sans-serif;
-  background: #f5efff;
-  color: #30203f;
-  min-height: 100vh;
-}
+<div class="ambient"></div>
 
-header {
-  background: linear-gradient(135deg, #6a1b9a, #ab47bc);
-  color: white;
-  text-align: center;
-  padding: 30px 15px;
-}
+<nav class="navbar">
+  <a class="brand" href="#">
+    <span class="logo">🛡️</span> SheSafe
+  </a>
+  <button id="themeBtn" class="theme-btn" aria-label="Toggle theme">🌙</button>
+</nav>
 
-header h1 {
-  font-size: 32px;
-  margin-bottom: 10px;
-}
+<main class="container">
+  <section class="hero">
+    <div class="eyebrow"><span class="dot"></span> PERSONAL SAFETY SYSTEM</div>
+    <h1>Your Safety, <span>Our Priority.</span></h1>
+    <p>Live location tracking and emergency assistance,
+      whenever you need it.</p>
+    <div id="clock"></div>
+  </section>
 
-header p {
-  font-size: 16px;
-}
+  <div class="dashboard">
+    <section class="card map-card">
+      <div class="card-heading">
+        <div>
+          <div class="eyebrow">GPS MONITOR</div>
+          <h2>Live Location</h2>
+        </div>
+        <span id="status" class="status">● Offline</span>
+      </div>
 
-.container {
-  max-width: 850px;
-  margin: 25px auto;
-  padding: 0 15px;
-}
+      <div id="map"></div>
 
-.dashboard {
-  background: white;
-  border-radius: 18px;
-  padding: 25px;
-  box-shadow: 0 5px 20px rgba(0,0,0,0.12);
-  text-align: center;
-}
+      <div class="coordinates">
+        <div><small>Latitude</small><strong id="lat">--</strong></div>
+        <div><small>Longitude</small><strong id="lng">--</strong></div>
+        <div><small>Accuracy</small><strong id="accuracy">--</strong></div>
+      </div>
 
-h2 {
-  color: #6a1b9a;
-  margin-bottom: 18px;
-}
+      <div class="actions">
+        <button id="start" class="primary">▶ Start Tracking</button>
+        <button id="stop" class="secondary" disabled>■ Stop</button>
+        <button id="share" class="secondary" disabled>↗ Share Location</button>
+      </div>
+    </section>
 
-.status {
-  background: #f3e5f5;
-  padding: 12px;
-  border-radius: 10px;
-  font-weight: bold;
-  margin-bottom: 15px;
-}
+    <aside class="sidebar">
+      <section class="card sos-card">
+        <div class="eyebrow">EMERGENCY ASSISTANCE</div>
+        <h2>Quick SOS</h2>
+        <button id="sos" class="sos-button">SOS</button>
+        <p>Open emergency options</p>
+      </section>
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin: 18px 0;
-}
+      <section class="card">
+        <div class="eyebrow">YOUR SAFETY CIRCLE</div>
+        <h2>Trusted Contacts</h2>
+        <form id="contactForm">
+          <input id="contactName" placeholder="Contact name" required maxlength="60">
+          <input id="contactPhone" type="tel" placeholder="Phone with country code" required>
+          <button class="primary" type="submit">＋ Add Contact</button>
+        </form>
+        <div id="contacts"></div>
+      </section>
+    </aside>
+  </div>
 
-button {
-  border: none;
-  border-radius: 10px;
-  padding: 14px 22px;
-  font-size: 16px;
-  font-weight: bold;
-  color: white;
-  cursor: pointer;
-  transition: 0.2s;
-}
+  <section class="card tips">
+    <h2>✦ Safety Essentials</h2>
+    <div class="tip-grid">
+      <div>📍 <b>Location</b><p>Share only with people you trust.</p></div>
+      <div>🛡️ <b>Privacy</b><p>Stop tracking whenever you want.</p></div>
+      <div>☎️ <b>Emergency</b><p>India's emergency number is 112.</p></div>
+    </div>
+  </section>
+</main>
 
-button:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
+<dialog id="sosDialog">
+  <h2>Emergency Assistance</h2>
+  <p>Choose an action. No alert is sent automatically.</p>
+  <a class="primary" href="tel:112">Call Emergency 112</a>
+  <button id="sosShare" class="secondary">Share SOS Message</button>
+  <button id="closeDialog" class="secondary">Cancel</button>
+</dialog>
 
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+<div id="toast" role="status"></div>
+<footer>SheSafe • Women's Safety Project</footer>
 
-.start {
-  background: #168447;
-}
-
-.stop {
-  background: #555;
-}
-
-.share {
-  background: #6a1b9a;
-}
-
-.sos {
-  background: #d32f2f;
-}
-
-.location-info {
-  background: #faf5ff;
-  border: 1px solid #e1bee7;
-  border-radius: 12px;
-  padding: 16px;
-  margin: 15px 0;
-}
-
-.location-info h3 {
-  color: #6a1b9a;
-  margin-bottom: 10px;
-}
-
-.location-info p {
-  margin: 7px 0;
-}
-
-#map {
-  height: 380px;
-  width: 100%;
-  border-radius: 12px;
-  border: 1px solid #ddd;
-  z-index: 1;
-}
-
-#message {
-  color: #6a1b9a;
-  font-size: 14px;
-  margin-top: 10px;
-}
-
-footer {
-  text-align: center;
-  padding: 20px;
-  color: #666;
-}
-
-@media (max-width: 600px) {
-  header h1 {
-    font-size: 24px;
-  }
-
-  .dashboard {
-    padding: 15px;
-  }
-
-  #map {
-    height: 300px;
-  }
-
-  button {
-    width: 100%;
-  }
-}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
