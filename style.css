@@ -1,0 +1,154 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f5efff;
+  color: #30203f;
+  min-height: 100vh;
+}
+
+header {
+  background: linear-gradient(135deg, #6a1b9a, #ab47bc);
+  color: white;
+  text-align: center;
+  padding: 30px 15px;
+}
+
+header h1 {
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+
+header p {
+  font-size: 16px;
+}
+
+.container {
+  max-width: 850px;
+  margin: 25px auto;
+  padding: 0 15px;
+}
+
+.dashboard {
+  background: white;
+  border-radius: 18px;
+  padding: 25px;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.12);
+  text-align: center;
+}
+
+h2 {
+  color: #6a1b9a;
+  margin-bottom: 18px;
+}
+
+.status {
+  background: #f3e5f5;
+  padding: 12px;
+  border-radius: 10px;
+  font-weight: bold;
+  margin-bottom: 15px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+button {
+  border: none;
+  border-radius: 10px;
+  padding: 14px 22px;
+  font-size: 16px;
+  font-weight: bold;
+  color: white;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.start {
+  background: #168447;
+}
+
+.stop {
+  background: #555;
+}
+
+.share {
+  background: #6a1b9a;
+}
+
+.sos {
+  background: #d32f2f;
+}
+
+.location-info {
+  background: #faf5ff;
+  border: 1px solid #e1bee7;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 15px 0;
+}
+
+.location-info h3 {
+  color: #6a1b9a;
+  margin-bottom: 10px;
+}
+
+.location-info p {
+  margin: 7px 0;
+}
+
+#map {
+  height: 380px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid #ddd;
+  z-index: 1;
+}
+
+#message {
+  color: #6a1b9a;
+  font-size: 14px;
+  margin-top: 10px;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #666;
+}
+
+@media (max-width: 600px) {
+  header h1 {
+    font-size: 24px;
+  }
+
+  .dashboard {
+    padding: 15px;
+  }
+
+  #map {
+    height: 300px;
+  }
+
+  button {
+    width: 100%;
+  }
+}
