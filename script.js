@@ -373,42 +373,57 @@ $("contactForm").onsubmit = event => {
 renderContacts();
 
 // Supabase authentication
-$("authForm").addEventListener("submit", async event => {
-  event.preventDefault();
 
+async function authRequest(action) {
+  const notice = $("authNotice");
   const email = $("authEmail").value.trim();
   const password = $("authPassword").value;
 
-  $("authNotice").textContent = "Logging in...";
+  notice.textContent = action === "signup"
+    ? "Creating account..."
+    : "Logging in...";
 
-  const { error } =
-    await supabaseClient.auth.signInWithPassword({
-      email,
-      password
-    });
+  try {
+    if (typeof supabaseClient === "undefined") {
+      throw new Error("Supabase configuration not loaded.");
+    }
 
-  $("authNotice").textContent = error
-    ? error.message
-    : "Login successful!";
+    const request = action === "signup"
+      ? supabaseClient.auth.signUp({ email, password })
+      : supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+    const result = await Promise.race([
+      request,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(
+          new Error("Connection timed out. Check Supabase.")
+        ), 15000)
+      )
+    ]);
+
+    if (result.error) {
+      throw result.error;
+    }
+
+    notice.textContent =
+      action === "signup" && !result.data.session
+        ? "Check your email to confirm your account."
+        : "Authentication successful!";
+
+  } catch (error) {
+    notice.textContent = "Error: " + error.message;
+  }
+}
+
+$("authForm").addEventListener("submit", event => {
+  event.preventDefault();
+  authRequest("login");
 });
 
-$("signup").addEventListener("click", async () => {
+$("signup").addEventListener("click", () => {
   if (!$("authForm").reportValidity()) return;
-
-  const email = $("authEmail").value.trim();
-  const password = $("authPassword").value;
-
-  $("authNotice").textContent = "Creating account...";
-
-  const { data, error } =
-    await supabaseClient.auth.signUp({
-      email,
-      password
-    });
-
-  $("authNotice").textContent = error
-    ? error.message
-    : data.session
-      ? "Account created successfully!"
-      : "Check your email to confirm your account.";
+  authRequest("signup");
 });
