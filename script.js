@@ -440,3 +440,15 @@ supabaseClient.auth.getSession().then(({ data, error }) => {
     dashboard.style.display = "block";
   }
 });
+// Logout
+$("logoutBtn").onclick = async () => {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    notify("Logout failed. Try again.");
+    return;
+  }
+
+  stopTracking();
+  window.location.reload();
+};
