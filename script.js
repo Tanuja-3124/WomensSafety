@@ -7,9 +7,11 @@ let circle = null;
 let toastTimer;
 let session = 0;
 
+// Notifications
 function notify(message) {
   $("toast").textContent = message;
   $("toast").classList.add("show");
+
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     $("toast").classList.remove("show");
@@ -20,6 +22,7 @@ function notify(message) {
 function updateClock() {
   $("clock").textContent = new Date().toLocaleString();
 }
+
 updateClock();
 setInterval(updateClock, 1000);
 
@@ -28,6 +31,7 @@ function setTheme(light) {
   document.body.classList.toggle("light", light);
   $("theme").textContent = light ? "☾" : "☀";
   $("theme").setAttribute("aria-pressed", String(light));
+
   try {
     localStorage.setItem("theme", light ? "light" : "dark");
   } catch {}
@@ -42,7 +46,9 @@ $("theme").onclick = () => {
 };
 
 // Interactive map
-const map = L.map("map").setView([20.5937, 78.9629], 5);
+const defaultView = [20.5937, 78.9629];
+
+const map = L.map("map").setView(defaultView, 5);
 
 L.tileLayer(
   "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -68,6 +74,7 @@ $("start").onclick = () => {
   if (watchId !== null) return;
 
   const activeSession = ++session;
+
   $("status").textContent = "● Connecting";
   $("start").disabled = true;
   $("stop").disabled = false;
@@ -76,7 +83,7 @@ $("start").onclick = () => {
     position => {
       if (activeSession !== session) return;
 
-      const {latitude, longitude, accuracy} = position.coords;
+      const { latitude, longitude, accuracy } = position.coords;
       const first = !marker;
 
       locationData = {
@@ -88,6 +95,7 @@ $("start").onclick = () => {
       $("lat").textContent = latitude.toFixed(6);
       $("lng").textContent = longitude.toFixed(6);
       $("accuracy").textContent = Math.round(accuracy) + " m";
+
       $("status").textContent = "● Live";
       $("status").classList.add("active");
       $("share").disabled = false;
@@ -95,8 +103,9 @@ $("start").onclick = () => {
       const point = [latitude, longitude];
 
       if (!marker) {
-        marker = L.marker(point, {icon: gpsIcon})
-          .addTo(map).bindPopup("Your location");
+        marker = L.marker(point, { icon: gpsIcon })
+          .addTo(map)
+          .bindPopup("Your location");
       } else {
         marker.setLatLng(point);
       }
@@ -119,8 +128,10 @@ $("start").onclick = () => {
         map.panTo(point);
       }
     },
+
     error => {
       if (activeSession !== session) return;
+
       if (error.code === 1) {
         stopTracking();
         notify("Please allow location permission.");
@@ -132,12 +143,15 @@ $("start").onclick = () => {
         $("lat").textContent = "—";
         $("lng").textContent = "—";
         $("accuracy").textContent = "—";
+
         if (marker) map.removeLayer(marker);
         if (circle) map.removeLayer(circle);
         marker = circle = null;
+
         notify("Waiting for a fresh GPS signal.");
       }
     },
+
     {
       enableHighAccuracy: true,
       timeout: 20000,
@@ -146,9 +160,10 @@ $("start").onclick = () => {
   );
 };
 
-// Stop tracking
+// Stop GPS tracking
 function stopTracking() {
   session++;
+
   if (watchId !== null) {
     navigator.geolocation.clearWatch(watchId);
   }
@@ -169,7 +184,7 @@ function stopTracking() {
   $("lng").textContent = "—";
   $("accuracy").textContent = "—";
 
-  map.setView([20.5937, 78.9629], 5);
+  map.setView(defaultView, 5);
 }
 
 $("stop").onclick = () => {
@@ -177,7 +192,7 @@ $("stop").onclick = () => {
   notify("GPS tracking stopped.");
 };
 
-// Share a location snapshot
+// Share location or SOS message
 async function shareLocation(sos = false) {
   const fresh = locationData &&
     Date.now() - locationData.time < 60000;
@@ -200,7 +215,10 @@ async function shareLocation(sos = false) {
 
   try {
     if (navigator.share) {
-      await navigator.share({title: "SheSafe", text: message});
+      await navigator.share({
+        title: "SheSafe",
+        text: message
+      });
     } else if (navigator.clipboard) {
       await navigator.clipboard.writeText(message);
       notify("Copied! Send to a trusted contact.");
@@ -225,8 +243,9 @@ $("sosShare").onclick = () => {
   shareLocation(true);
 };
 
-// Trusted contacts stored on this device
+// Trusted contacts
 let contacts = [];
+
 try {
   contacts = JSON.parse(localStorage.getItem("contacts") || "[]");
   if (!Array.isArray(contacts)) contacts = [];
@@ -237,36 +256,81 @@ try {
 function saveContacts() {
   try {
     localStorage.setItem("contacts", JSON.stringify(contacts));
+    return true;
   } catch {
-    notify("Browser storage unavailable.");
+    notify("Unable to save contacts. Browser storage is unavailable.");
+    return false;
   }
 }
 
 function renderContacts() {
-  $("contacts").replaceChildren();
+  const container = $("contacts");
+  container.replaceChildren();
+
+  if (contacts.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty-contacts";
+    empty.textContent = "No trusted contacts added yet.";
+    container.append(empty);
+    return;
+  }
 
   contacts.forEach((contact, index) => {
     const row = document.createElement("div");
     row.className = "contact";
 
-    const info = document.createElement("span");
-    info.textContent = contact.name + " · " + contact.phone;
+    const header = document.createElement("div");
+    header.className = "contact-header";
+
+    const info = document.createElement("div");
+    info.className = "contact-info";
+
+    const name = document.createElement("strong");
+    name.textContent = contact.name;
+
+    const phone = document.createElement("small");
+    phone.textContent = contact.phone;
+
+    info.append(name, phone);
+
+    const saved = document.createElement("span");
+    saved.className = "saved-badge";
+    saved.textContent = "✓ Saved";
+
+    header.append(info, saved);
+
+    const actions = document.createElement("div");
+    actions.className = "contact-actions";
 
     const call = document.createElement("a");
     call.href = "tel:" + contact.phone;
-    call.textContent = "Call";
+    call.className = "call-btn";
+    call.textContent = "☎ Call";
 
     const remove = document.createElement("button");
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "Remove contact");
+    remove.type = "button";
+    remove.className = "remove-btn";
+    remove.textContent = "Remove";
+
     remove.onclick = () => {
+      if (!window.confirm("Remove " + contact.name + "?")) return;
+
+      const previous = [...contacts];
       contacts.splice(index, 1);
-      saveContacts();
+
+      if (!saveContacts()) {
+        contacts = previous;
+        return;
+      }
+
       renderContacts();
+      $("contactNotice").textContent = "Contact removed.";
+      notify("Contact removed.");
     };
 
-    row.append(info, call, remove);
-    $("contacts").append(row);
+    actions.append(call, remove);
+    row.append(header, actions);
+    container.append(row);
   });
 }
 
@@ -277,14 +341,32 @@ $("contactForm").onsubmit = event => {
   const phone = $("phone").value.trim().replace(/[\s()-]/g, "");
 
   if (!name || !/^\+?[0-9]{7,15}$/.test(phone)) {
+    $("contactNotice").textContent =
+      "Enter a valid name and phone number.";
     notify("Enter a valid name and phone number.");
     return;
   }
 
-  contacts.push({name, phone});
-  saveContacts();
+  if (contacts.some(contact => contact.phone === phone)) {
+    $("contactNotice").textContent =
+      "This phone number is already saved.";
+    return;
+  }
+
+  contacts.push({ name, phone });
+
+  if (!saveContacts()) {
+    contacts.pop();
+    $("contactNotice").textContent = "Contact could not be saved.";
+    return;
+  }
+
   renderContacts();
   event.target.reset();
+
+  $("contactNotice").textContent =
+    "✓ " + name + " saved successfully. Tap Call to dial.";
+
   notify("Trusted contact added!");
 };
 
