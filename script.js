@@ -6,6 +6,8 @@ let marker = null;
 let circle = null;
 let toastTimer;
 let session = 0;
+let contacts = [];
+let currentUser = null;
 
 // Notifications
 function notify(message) {
@@ -83,7 +85,9 @@ $("start").onclick = () => {
     position => {
       if (activeSession !== session) return;
 
-      const { latitude, longitude, accuracy } = position.coords;
+      const { latitude, longitude, accuracy } =
+        position.coords;
+
       const first = !marker;
 
       locationData = {
@@ -94,7 +98,8 @@ $("start").onclick = () => {
 
       $("lat").textContent = latitude.toFixed(6);
       $("lng").textContent = longitude.toFixed(6);
-      $("accuracy").textContent = Math.round(accuracy) + " m";
+      $("accuracy").textContent =
+        Math.round(accuracy) + " m";
 
       $("status").textContent = "● Live";
       $("status").classList.add("active");
@@ -140,12 +145,14 @@ $("start").onclick = () => {
         $("share").disabled = true;
         $("status").textContent = "● GPS unavailable";
         $("status").classList.remove("active");
+
         $("lat").textContent = "—";
         $("lng").textContent = "—";
         $("accuracy").textContent = "—";
 
         if (marker) map.removeLayer(marker);
         if (circle) map.removeLayer(circle);
+
         marker = circle = null;
 
         notify("Waiting for a fresh GPS signal.");
@@ -173,13 +180,16 @@ function stopTracking() {
 
   if (marker) map.removeLayer(marker);
   if (circle) map.removeLayer(circle);
+
   marker = circle = null;
 
   $("status").textContent = "● Offline";
   $("status").classList.remove("active");
+
   $("start").disabled = false;
   $("stop").disabled = true;
   $("share").disabled = true;
+
   $("lat").textContent = "—";
   $("lng").textContent = "—";
   $("accuracy").textContent = "—";
@@ -192,7 +202,7 @@ $("stop").onclick = () => {
   notify("GPS tracking stopped.");
 };
 
-// Share location or SOS message
+// Share location or SOS
 async function shareLocation(sos = false) {
   const fresh = locationData &&
     Date.now() - locationData.time < 60000;
@@ -243,156 +253,299 @@ $("sosShare").onclick = () => {
   shareLocation(true);
 };
 
-// Trusted contacts
-let contacts = [];
-
-try {
-contacts = JSON.parse(localStorage.getItem("contacts") || "[]");
-if (!Array.isArray(contacts)) contacts = [];
-} catch {
-contacts = [];
+// Trusted contacts - account-specific browser storage
+function contactStorageKey() {
+  return "shesafe_contacts_" + currentUser.id;
 }
 
-function saveContacts() {
-try {
-localStorage.setItem("contacts", JSON.stringify(contacts));
-return true;
-} catch {
-notify("Unable to save contacts. Browser storage is unavailable.");
-return false;
-}
-}
+function loadContacts() {
+  contacts = [];
 
-function renderContacts() {
-const container = $("contacts");
-container.replaceChildren();
-
-if (contacts.length === 0) {
-const empty = document.createElement("p");
-empty.className = "empty-contacts";
-empty.textContent = "No trusted contacts added yet.";
-container.append(empty);
-return;
-}
-
-contacts.forEach((contact, index) => {
-const row = document.createElement("div");
-row.className = "contact";
-
-const header = document.createElement("div");  
-header.className = "contact-header";  
-
-const info = document.createElement("div");  
-info.className = "contact-info";  
-
-const name = document.createElement("strong");  
-name.textContent = contact.name;  
-
-const phone = document.createElement("small");  
-phone.textContent = contact.phone;  
-
-info.append(name, phone);  
-
-const saved = document.createElement("span");  
-saved.className = "saved-badge";  
-saved.textContent = "✓ Saved";  
-
-header.append(info, saved);  
-
-const actions = document.createElement("div");  
-actions.className = "contact-actions";  
-
-const call = document.createElement("a");  
-call.href = "tel:" + contact.phone;  
-call.className = "call-btn";  
-call.textContent = "☎ Call";  
-
-const remove = document.createElement("button");  
-remove.type = "button";  
-remove.className = "remove-btn";  
-remove.textContent = "Remove";  
-
-remove.onclick = () => {  
-  if (!window.confirm("Remove " + contact.name + "?")) return;  
-
-  const previous = [...contacts];  
-  contacts.splice(index, 1);  
-
-  if (!saveContacts()) {  
-    contacts = previous;  
-    return;  
-  }  
-
-  renderContacts();  
-  $("contactNotice").textContent = "Contact removed.";  
-  notify("Contact removed.");  
-};  
-
-actions.append(call, remove);  
-row.append(header, actions);  
-container.append(row);
-
-});
-}
-
-$("contactForm").onsubmit = event => {
-event.preventDefault();
-
-const name = $("name").value.trim();
-const phone = $("phone").value.trim().replace(/[\s()-]/g, "");
-
-if (!name || !/^+?[0-9]{7,15}$/.test(phone)) {
-$("contactNotice").textContent =
-"Enter a valid name and phone number.";
-notify("Enter a valid name and phone number.");
-return;
-}
-
-if (contacts.some(contact => contact.phone === phone)) {
-$("contactNotice").textContent =
-"This phone number is already saved.";
-return;
-}
-
-contacts.push({ name, phone });
-
-if (!saveContacts()) {
-contacts.pop();
-$("contactNotice").textContent = "Contact could not be saved.";
-return;
-}
-
-renderContacts();
-event.target.reset();
-
-$("contactNotice").textContent =
-"✓ " + name + " saved successfully. Tap Call to dial.";
-
-notify("Trusted contact added!");
-};
-
-renderContacts();
-const dashboard = document.querySelector("main.container");
-const authCard = $("authCard");
-
-dashboard.style.display = "none";
-// Restore the dashboard if already logged in
-supabaseClient.auth.getSession().then(({ data, error }) => {
-  if (!error && data.session) {
-    authCard.style.display = "none";
-    dashboard.style.display = "block";
-    
-  }
-});
-// Logout
-$("logoutBtn").onclick = async () => {
-  const { error } = await supabaseClient.auth.signOut();
-
-  if (error) {
-    notify("Logout failed. Try again.");
+  if (!currentUser) {
+    renderContacts();
     return;
   }
 
-  stopTracking();
-  window.location.reload();
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(contactStorageKey()) || "[]"
+    );
+
+    contacts = Array.isArray(saved) ? saved : [];
+  } catch {
+    contacts = [];
+  }
+
+  renderContacts();
+}
+
+function saveContacts() {
+  if (!currentUser) {
+    notify("Please log in first.");
+    return false;
+  }
+
+  try {
+    localStorage.setItem(
+      contactStorageKey(),
+      JSON.stringify(contacts)
+    );
+
+    return true;
+  } catch {
+    notify("Unable to save contacts.");
+    return false;
+  }
+}
+
+function renderContacts() {
+  const container = $("contacts");
+  container.replaceChildren();
+
+  if (contacts.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty-contacts";
+    empty.textContent = "No trusted contacts added yet.";
+    container.append(empty);
+    return;
+  }
+
+  contacts.forEach((contact, index) => {
+    const row = document.createElement("div");
+    row.className = "contact";
+
+    const header = document.createElement("div");
+    header.className = "contact-header";
+
+    const info = document.createElement("div");
+    info.className = "contact-info";
+
+    const name = document.createElement("strong");
+    name.textContent = contact.name;
+
+    const phone = document.createElement("small");
+    phone.textContent = contact.phone;
+
+    info.append(name, phone);
+
+    const saved = document.createElement("span");
+    saved.className = "saved-badge";
+    saved.textContent = "✓ Saved";
+
+    header.append(info, saved);
+
+    const actions = document.createElement("div");
+    actions.className = "contact-actions";
+
+    const call = document.createElement("a");
+    call.href = "tel:" + contact.phone;
+    call.className = "call-btn";
+    call.textContent = "☎ Call";
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-btn";
+    remove.textContent = "Remove";
+
+    remove.onclick = () => {
+      if (!window.confirm("Remove " + contact.name + "?")) {
+        return;
+      }
+
+      const previous = [...contacts];
+      contacts.splice(index, 1);
+
+      if (!saveContacts()) {
+        contacts = previous;
+        return;
+      }
+
+      renderContacts();
+      $("contactNotice").textContent = "Contact removed.";
+      notify("Contact removed.");
+    };
+
+    actions.append(call, remove);
+    row.append(header, actions);
+    container.append(row);
+  });
+}
+
+$("contactForm").onsubmit = event => {
+  event.preventDefault();
+
+  if (!currentUser) {
+    notify("Please log in first.");
+    return;
+  }
+
+  const name = $("name").value.trim();
+  const phone = $("phone").value.trim()
+    .replace(/[\s()-]/g, "");
+
+  if (!name || !/^\+?[0-9]{7,15}$/.test(phone)) {
+    $("contactNotice").textContent =
+      "Enter a valid name and phone number.";
+    return;
+  }
+
+  if (contacts.some(contact => contact.phone === phone)) {
+    $("contactNotice").textContent =
+      "This phone number is already saved.";
+    return;
+  }
+
+  contacts.push({ name, phone });
+
+  if (!saveContacts()) {
+    contacts.pop();
+    return;
+  }
+
+  renderContacts();
+  event.target.reset();
+
+  $("contactNotice").textContent =
+    "✓ " + name + " saved successfully.";
+
+  notify("Trusted contact added!");
+};
+
+// Dashboard visibility
+const dashboard = document.querySelector("main.container");
+const authCard = $("authCard");
+
+function showDashboard(user) {
+  currentUser = user;
+
+  authCard.style.display = "none";
+  dashboard.style.display = "block";
+
+  $("authNotice").textContent = "";
+  $("authPassword").value = "";
+
+  loadContacts();
+
+  setTimeout(() => map.invalidateSize(), 100);
+}
+
+function showLogin() {
+  currentUser = null;
+  contacts = [];
+
+  dashboard.style.display = "none";
+  authCard.style.display = "block";
+
+  $("contactNotice").textContent = "";
+  $("authPassword").value = "";
+
+  renderContacts();
+}
+
+showLogin();
+
+// Supabase authentication
+let authBusy = false;
+
+async function authRequest(action) {
+  if (authBusy) return;
+
+  const notice = $("authNotice");
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+
+  authBusy = true;
+
+  notice.textContent = action === "signup"
+    ? "Creating account..."
+    : "Logging in...";
+
+  try {
+    if (typeof supabaseClient === "undefined") {
+      throw new Error("Supabase configuration not loaded.");
+    }
+
+    const result = action === "signup"
+      ? await supabaseClient.auth.signUp({
+          email,
+          password
+        })
+      : await supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+    if (result.error) {
+      throw result.error;
+    }
+
+    if (result.data.session && result.data.user) {
+      showDashboard(result.data.user);
+      notify("Authentication successful!");
+    } else if (action === "signup") {
+      notice.textContent =
+        "Check your email to confirm your account.";
+    } else {
+      notice.textContent = "Login failed. Please try again.";
+    }
+
+  } catch (error) {
+    notice.textContent = "Error: " + error.message;
+  } finally {
+    authBusy = false;
+  }
+}
+
+$("authForm").addEventListener("submit", event => {
+  event.preventDefault();
+  authRequest("login");
+});
+
+$("signup").addEventListener("click", event => {
+  event.preventDefault();
+
+  if (!$("authForm").reportValidity()) return;
+
+  authRequest("signup");
+});
+
+// Restore existing login session
+async function restoreSession() {
+  try {
+    const { data, error } =
+      await supabaseClient.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session && data.session.user) {
+      showDashboard(data.session.user);
+    } else {
+      showLogin();
+    }
+
+  } catch (error) {
+    showLogin();
+    $("authNotice").textContent =
+      "Unable to restore session: " + error.message;
+  }
+}
+
+restoreSession();
+
+// Logout
+$("logoutBtn").onclick = async () => {
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) throw error;
+
+    stopTracking();
+    showLogin();
+
+    $("authNotice").textContent = "Logged out successfully.";
+    window.scrollTo(0, 0);
+
+  } catch (error) {
+    notify("Logout failed: " + error.message);
+  }
 };
