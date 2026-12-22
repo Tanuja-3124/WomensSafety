@@ -371,3 +371,44 @@ $("contactForm").onsubmit = event => {
 };
 
 renderContacts();
+
+// Supabase authentication
+$("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+
+  $("authNotice").textContent = "Logging in...";
+
+  const { error } =
+    await supabaseClient.auth.signInWithPassword({
+      email,
+      password
+    });
+
+  $("authNotice").textContent = error
+    ? error.message
+    : "Login successful!";
+});
+
+$("signup").addEventListener("click", async () => {
+  if (!$("authForm").reportValidity()) return;
+
+  const email = $("authEmail").value.trim();
+  const password = $("authPassword").value;
+
+  $("authNotice").textContent = "Creating account...";
+
+  const { data, error } =
+    await supabaseClient.auth.signUp({
+      email,
+      password
+    });
+
+  $("authNotice").textContent = error
+    ? error.message
+    : data.session
+      ? "Account created successfully!"
+      : "Check your email to confirm your account.";
+});
