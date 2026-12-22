@@ -410,7 +410,10 @@ async function authRequest(action) {
     if (result.error) {
       throw result.error;
     }
-
+if (result.data.session) {
+    authCard.style.display = "none";
+    dashboard.style.display = "block";
+}
     notice.textContent =
       action === "signup" && !result.data.session
         ? "Check your email to confirm your account."
