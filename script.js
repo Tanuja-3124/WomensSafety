@@ -371,7 +371,10 @@ $("contactForm").onsubmit = event => {
 };
 
 renderContacts();
+const dashboard = document.querySelector("main.container");
+const authCard = $("authCard");
 
+dashboard.style.display = "none";
 // Supabase authentication
 
 async function authRequest(action) {
