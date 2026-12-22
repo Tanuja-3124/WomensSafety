@@ -246,207 +246,142 @@ $("sosShare").onclick = () => {
 // Trusted contacts
 let contacts = [];
 
-async function loadContacts() {
-  const { data: { user }, error: userError } =
-    await supabaseClient.auth.getUser();
+try {
+contacts = JSON.parse(localStorage.getItem("contacts") || "[]");
+if (!Array.isArray(contacts)) contacts = [];
+} catch {
+contacts = [];
+}
 
-  if (userError || !user) {
-    contacts = [];
-    renderContacts();
-    return;
-  }
-
-  const { data, error } = await supabaseClient
-    .from("trusted_contacts")
-    .select("id, name, phone")
-    .eq("user_id", user.id);
-
-  if (error) {
-    $("contactNotice").textContent = error.message;
-    return;
-  }
-
-  contacts = data || [];
-  renderContacts();
+function saveContacts() {
+try {
+localStorage.setItem("contacts", JSON.stringify(contacts));
+return true;
+} catch {
+notify("Unable to save contacts. Browser storage is unavailable.");
+return false;
+}
 }
 
 function renderContacts() {
-  const container = $("contacts");
-  container.replaceChildren();
+const container = $("contacts");
+container.replaceChildren();
 
-  if (!contacts.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty-contacts";
-    empty.textContent = "No trusted contacts added yet.";
-    container.append(empty);
-    return;
-  }
-
-  contacts.forEach(contact => {
-    const row = document.createElement("div");
-    row.className = "contact";
-
-    const header = document.createElement("div");
-    header.className = "contact-header";
-
-    const info = document.createElement("div");
-    info.className = "contact-info";
-
-    const name = document.createElement("strong");
-    name.textContent = contact.name;
-
-    const phone = document.createElement("small");
-    phone.textContent = contact.phone;
-    info.append(name, phone);
-
-    const saved = document.createElement("span");
-    saved.className = "saved-badge";
-    saved.textContent = "✓ Saved";
-    header.append(info, saved);
-
-    const actions = document.createElement("div");
-    actions.className = "contact-actions";
-
-    const call = document.createElement("a");
-    call.href = "tel:" + contact.phone;
-    call.className = "call-btn";
-    call.textContent = "☎ Call";
-
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "remove-btn";
-    remove.textContent = "Remove";
-
-    remove.onclick = async () => {
-      if (!window.confirm("Remove " + contact.name + "?")) return;
-
-      const { error } = await supabaseClient
-        .from("trusted_contacts")
-        .delete()
-        .eq("id", contact.id);
-
-      if (error) {
-        $("contactNotice").textContent = error.message;
-        return;
-      }
-
-      await loadContacts();
-      $("contactNotice").textContent = "Contact removed.";
-    };
-
-    actions.append(call, remove);
-    row.append(header, actions);
-    container.append(row);
-  });
+if (contacts.length === 0) {
+const empty = document.createElement("p");
+empty.className = "empty-contacts";
+empty.textContent = "No trusted contacts added yet.";
+container.append(empty);
+return;
 }
 
-$("contactForm").onsubmit = async event => {
-  event.preventDefault();
+contacts.forEach((contact, index) => {
+const row = document.createElement("div");
+row.className = "contact";
 
-  const name = $("name").value.trim();
-  const phone = $("phone").value.trim().replace(/[\s()-]/g, "");
+const header = document.createElement("div");  
+header.className = "contact-header";  
 
-  if (!name || !/^\+?[0-9]{7,15}$/.test(phone)) {
-    $("contactNotice").textContent =
-      "Enter a valid name and phone number.";
-    return;
-  }
+const info = document.createElement("div");  
+info.className = "contact-info";  
 
-  if (contacts.some(contact => contact.phone === phone)) {
-    $("contactNotice").textContent =
-      "This phone number is already saved.";
-    return;
-  }
+const name = document.createElement("strong");  
+name.textContent = contact.name;  
 
-  const { data: { user }, error: userError } =
-    await supabaseClient.auth.getUser();
+const phone = document.createElement("small");  
+phone.textContent = contact.phone;  
 
-  if (userError || !user) {
-    $("contactNotice").textContent = "Please log in again.";
-    return;
-  }
+info.append(name, phone);  
 
-  const { error } = await supabaseClient
-    .from("trusted_contacts")
-    .insert({ user_id: user.id, name, phone });
+const saved = document.createElement("span");  
+saved.className = "saved-badge";  
+saved.textContent = "✓ Saved";  
 
-  if (error) {
-    $("contactNotice").textContent = error.message;
-    return;
-  }
+header.append(info, saved);  
 
-  event.target.reset();
-  await loadContacts();
-  $("contactNotice").textContent = "Contact saved.";
-  notify("Trusted contact added!");
+const actions = document.createElement("div");  
+actions.className = "contact-actions";  
+
+const call = document.createElement("a");  
+call.href = "tel:" + contact.phone;  
+call.className = "call-btn";  
+call.textContent = "☎ Call";  
+
+const remove = document.createElement("button");  
+remove.type = "button";  
+remove.className = "remove-btn";  
+remove.textContent = "Remove";  
+
+remove.onclick = () => {  
+  if (!window.confirm("Remove " + contact.name + "?")) return;  
+
+  const previous = [...contacts];  
+  contacts.splice(index, 1);  
+
+  if (!saveContacts()) {  
+    contacts = previous;  
+    return;  
+  }  
+
+  renderContacts();  
+  $("contactNotice").textContent = "Contact removed.";  
+  notify("Contact removed.");  
+};  
+
+actions.append(call, remove);  
+row.append(header, actions);  
+container.append(row);
+
+});
+}
+
+$("contactForm").onsubmit = event => {
+event.preventDefault();
+
+const name = $("name").value.trim();
+const phone = $("phone").value.trim().replace(/[\s()-]/g, "");
+
+if (!name || !/^+?[0-9]{7,15}$/.test(phone)) {
+$("contactNotice").textContent =
+"Enter a valid name and phone number.";
+notify("Enter a valid name and phone number.");
+return;
+}
+
+if (contacts.some(contact => contact.phone === phone)) {
+$("contactNotice").textContent =
+"This phone number is already saved.";
+return;
+}
+
+contacts.push({ name, phone });
+
+if (!saveContacts()) {
+contacts.pop();
+$("contactNotice").textContent = "Contact could not be saved.";
+return;
+}
+
+renderContacts();
+event.target.reset();
+
+$("contactNotice").textContent =
+"✓ " + name + " saved successfully. Tap Call to dial.";
+
+notify("Trusted contact added!");
 };
 
 renderContacts();
-// Supabase authentication
+const dashboard = document.querySelector("main.container");
+const authCard = $("authCard");
 
-async function authRequest(action) {
-  const notice = $("authNotice");
-  const email = $("authEmail").value.trim();
-  const password = $("authPassword").value;
-
-  notice.textContent = action === "signup"
-    ? "Creating account..."
-    : "Logging in...";
-
-  try {
-    if (typeof supabaseClient === "undefined") {
-      throw new Error("Supabase configuration not loaded.");
-    }
-
-    const request = action === "signup"
-      ? supabaseClient.auth.signUp({ email, password })
-      : supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
-
-    const result = await Promise.race([
-      request,
-      new Promise((_, reject) =>
-        setTimeout(() => reject(
-          new Error("Connection timed out. Check Supabase.")
-        ), 15000)
-      )
-    ]);
-
-    if (result.error) {
-      throw result.error;
-    }
-if (result.data.session) {
-    authCard.style.display = "none";
-    dashboard.style.display = "block";
-  loadContacts();
-}
-    notice.textContent =
-      action === "signup" && !result.data.session
-        ? "Check your email to confirm your account."
-        : "Authentication successful!";
-
-  } catch (error) {
-    notice.textContent = "Error: " + error.message;
-  }
-}
-
-$("authForm").addEventListener("submit", event => {
-  event.preventDefault();
-  authRequest("login");
-});
-
-$("signup").addEventListener("click", () => {
-  if (!$("authForm").reportValidity()) return;
-  authRequest("signup");
-});
+dashboard.style.display = "none";
 // Restore the dashboard if already logged in
 supabaseClient.auth.getSession().then(({ data, error }) => {
   if (!error && data.session) {
     authCard.style.display = "none";
     dashboard.style.display = "block";
-    loadContacts();
+    
   }
 });
 // Logout
