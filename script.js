@@ -433,3 +433,10 @@ $("signup").addEventListener("click", () => {
   if (!$("authForm").reportValidity()) return;
   authRequest("signup");
 });
+// Restore the dashboard if already logged in
+supabaseClient.auth.getSession().then(({ data, error }) => {
+  if (!error && data.session) {
+    authCard.style.display = "none";
+    dashboard.style.display = "block";
+  }
+});
